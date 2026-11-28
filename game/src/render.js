@@ -99,6 +99,84 @@ export function createRenderer(canvas) {
     context.fillText(value, x, y);
   }
 
+  /** Text with a dark outline so it pops off the sky: stroke first, then fill. */
+  function textOutlined(value, x, y, size, color, align, bold) {
+    const key = size + (bold ? 'b' : '');
+    if (!fonts.has(key)) fonts.set(key, `${bold ? '700 ' : ''}${size}px ${FONT}`);
+    context.font = fonts.get(key);
+    context.textAlign = align;
+    context.lineJoin = 'round';
+    context.lineWidth = Math.max(2, size / 6);
+    context.strokeStyle = 'rgba(20, 16, 12, 0.85)';
+    context.strokeText(value, x, y);
+    context.fillStyle = color;
+    context.fillText(value, x, y);
+  }
+
+  /** A rounded chip/pill: translucent dark fill with a thin border. */
+  function pill(x, y, w, h, fill, border) {
+    context.fillStyle = fill;
+    roundRect(x, y, w, h, h / 2);
+    context.fill();
+    if (border) {
+      context.strokeStyle = border;
+      context.lineWidth = 2;
+      roundRect(x, y, w, h, h / 2);
+      context.stroke();
+    }
+  }
+
+  /** A small corn icon (used as decoration around the title). */
+  function drawCornIcon(cx, cy, s, angle) {
+    context.save();
+    context.translate(cx, cy);
+    context.rotate(angle);
+    context.fillStyle = PALETTE.cornHusk;
+    context.beginPath();
+    context.moveTo(-11 * s, 6 * s);
+    context.lineTo(-15 * s, 16 * s);
+    context.lineTo(-3 * s, 10 * s);
+    context.closePath();
+    context.fill();
+    context.beginPath();
+    context.moveTo(11 * s, 6 * s);
+    context.lineTo(15 * s, 16 * s);
+    context.lineTo(3 * s, 10 * s);
+    context.closePath();
+    context.fill();
+    context.fillStyle = PALETTE.corn;
+    context.beginPath();
+    context.ellipse(0, 0, 9 * s, 13 * s, 0, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = '#d9a92c';
+    context.lineWidth = 1.5 * s;
+    for (let r = -1; r <= 1; r += 1) {
+      context.beginPath();
+      context.moveTo(r * 4.5 * s, -11 * s);
+      context.lineTo(r * 4.5 * s, 11 * s);
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  /** A small autumn leaf (panel corners, drifting in the air). */
+  function drawLeaf(x, y, size, color, angle) {
+    context.save();
+    context.translate(x, y);
+    context.rotate(angle);
+    context.fillStyle = color;
+    context.beginPath();
+    context.ellipse(0, 0, size, size * 0.55, 0, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = 'rgba(0,0,0,0.25)';
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(-size, 0);
+    context.lineTo(size, 0);
+    context.stroke();
+    context.restore();
+  }
+
   function roundRect(x, y, w, h, r) {
     context.beginPath();
     context.moveTo(x + r, y);
@@ -125,6 +203,17 @@ export function createRenderer(canvas) {
     const sunRgb = mixRgb(hexRgb(PALETTE.sun[0]), hexRgb(PALETTE.sun[2]), p);
     const sunX = 1060 - p * 780;
     const sunY = 96 + p * 210;
+    // Soft rays around the sun.
+    context.strokeStyle = css(sunRgb, 0.28);
+    context.lineWidth = 5;
+    context.lineCap = 'round';
+    for (let r = 0; r < 12; r += 1) {
+      const a = (r / 12) * Math.PI * 2 + state.elapsed * 0.02;
+      context.beginPath();
+      context.moveTo(sunX + Math.cos(a) * 56, sunY + Math.sin(a) * 56);
+      context.lineTo(sunX + Math.cos(a) * 74, sunY + Math.sin(a) * 74);
+      context.stroke();
+    }
     context.fillStyle = css(sunRgb, 0.25);
     context.beginPath();
     context.arc(sunX, sunY, 62, 0, Math.PI * 2);
@@ -146,6 +235,23 @@ export function createRenderer(canvas) {
       context.ellipse(cx + 34 * s, cy + 5, 36 * s, 13 * s, 0, 0, Math.PI * 2);
       context.ellipse(cx - 36 * s, cy + 6, 30 * s, 12 * s, 0, 0, Math.PI * 2);
       context.fill();
+    }
+
+    // Birds cross the sky, slower than the world, wings flapping.
+    context.strokeStyle = 'rgba(40, 40, 60, 0.65)';
+    context.lineWidth = 2.5;
+    context.lineCap = 'round';
+    for (let i = 0; i < 4; i += 1) {
+      const span = FIELD.width + 200;
+      const bx = ((i * 431 + 260 - state.distancePx * 0.08 - state.elapsed * 12) % span + span) % span - 100;
+      const by = 130 + i * 42 + Math.sin(state.elapsed * 0.8 + i * 2.4) * 8;
+      const flap = Math.sin(state.elapsed * 7 + i * 1.7) * 4;
+      const s = 9 + hash(i * 9) * 4;
+      context.beginPath();
+      context.moveTo(bx - s, by - flap);
+      context.quadraticCurveTo(bx - s * 0.4, by + 3, bx, by);
+      context.quadraticCurveTo(bx + s * 0.4, by + 3, bx + s, by - flap);
+      context.stroke();
     }
   }
 
@@ -173,7 +279,7 @@ export function createRenderer(canvas) {
     context.closePath();
     context.fill();
 
-    // Trees on the near hill line.
+    // Trees on the near hill line: pines and round-canopy trees.
     context.fillStyle = shade('tree', p);
     const spacing = 260;
     const start = Math.floor((state.distancePx * 0.4 - 100) / spacing);
@@ -183,13 +289,66 @@ export function createRenderer(canvas) {
       if (x < -80 || x > FIELD.width + 80) continue;
       const h = 54 + hash(i * 5) * 40;
       const base = FIELD.groundY - 52 - Math.sin(wx * 0.006 + 2) * 30;
-      context.beginPath();
-      context.moveTo(x, base - h);
-      context.lineTo(x - 26, base);
-      context.lineTo(x + 26, base);
-      context.closePath();
-      context.fill();
-      context.fillRect(x - 3, base, 6, 14);
+      if (hash(i * 11) > 0.45) {
+        // Round canopy tree.
+        context.fillRect(x - 3, base - h * 0.45, 6, h * 0.45 + 14);
+        context.beginPath();
+        context.arc(x, base - h * 0.62, 24 + hash(i * 7) * 8, 0, Math.PI * 2);
+        context.fill();
+        context.beginPath();
+        context.arc(x - 16, base - h * 0.5, 14, 0, Math.PI * 2);
+        context.arc(x + 16, base - h * 0.5, 14, 0, Math.PI * 2);
+        context.fill();
+      } else {
+        context.beginPath();
+        context.moveTo(x, base - h);
+        context.lineTo(x - 26, base);
+        context.lineTo(x + 26, base);
+        context.closePath();
+        context.fill();
+        context.fillRect(x - 3, base, 6, 14);
+      }
+    }
+
+    // Pumpkins and a hay bale resting on the near hill — scenery only, well above
+    // the ground line and far smaller than the hay-bale obstacle.
+    const pstart = Math.floor((state.distancePx * 0.4 - 100) / 430);
+    for (let i = pstart; i < pstart + 5; i += 1) {
+      const wx = i * 430 + hash(i * 13) * 200;
+      const x = wx - state.distancePx * 0.4;
+      if (x < -60 || x > FIELD.width + 60) continue;
+      const base = FIELD.groundY - 58 - Math.sin(wx * 0.006 + 2) * 30;
+      if (hash(i * 19) > 0.5) {
+        // Pumpkin: ribbed orange ball with a stem.
+        context.fillStyle = PALETTE.pumpkin;
+        context.beginPath();
+        context.ellipse(x, base - 12, 16, 12, 0, 0, Math.PI * 2);
+        context.fill();
+        context.strokeStyle = PALETTE.pumpkinDark;
+        context.lineWidth = 2;
+        for (let r = -1; r <= 1; r += 1) {
+          context.beginPath();
+          context.ellipse(x + r * 6, base - 12, 5, 12, 0, -Math.PI / 2, Math.PI / 2);
+          context.stroke();
+        }
+        context.strokeStyle = '#4e9b3a';
+        context.lineWidth = 3;
+        context.beginPath();
+        context.moveTo(x, base - 22);
+        context.lineTo(x + 3, base - 28);
+        context.stroke();
+      } else {
+        // Small hay bale on the hill.
+        context.fillStyle = '#d9a83c';
+        context.beginPath();
+        context.arc(x, base - 10, 13, 0, Math.PI * 2);
+        context.fill();
+        context.strokeStyle = '#a87c22';
+        context.lineWidth = 2;
+        context.beginPath();
+        context.arc(x, base - 10, 7, 0.4, Math.PI * 1.7);
+        context.stroke();
+      }
     }
   }
 
@@ -203,6 +362,15 @@ export function createRenderer(canvas) {
       const by = FIELD.groundY - 8;
       context.fillStyle = PALETTE.barn;
       context.fillRect(x, by - 128, 190, 128);
+      // Horizontal planks.
+      context.strokeStyle = 'rgba(0,0,0,0.18)';
+      context.lineWidth = 2;
+      for (let pl = 1; pl < 4; pl += 1) {
+        context.beginPath();
+        context.moveTo(x, by - 128 + pl * 32);
+        context.lineTo(x + 190, by - 128 + pl * 32);
+        context.stroke();
+      }
       // Gambrel roof.
       context.fillStyle = '#8e2b20';
       context.beginPath();
@@ -210,6 +378,15 @@ export function createRenderer(canvas) {
       context.lineTo(x + 95, by - 178);
       context.lineTo(x + 202, by - 128);
       context.closePath();
+      context.fill();
+      // Round loft window.
+      context.fillStyle = PALETTE.barnTrim;
+      context.beginPath();
+      context.arc(x + 95, by - 146, 12, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#5a1f16';
+      context.beginPath();
+      context.arc(x + 95, by - 146, 8, 0, Math.PI * 2);
       context.fill();
       // Door, window, trim.
       context.fillStyle = PALETTE.barnTrim;
@@ -251,6 +428,26 @@ export function createRenderer(canvas) {
           context.beginPath();
           context.moveTo(wx, by - 150);
           context.lineTo(wx + Math.cos(a) * 42, by - 150 + Math.sin(a) * 42);
+          context.stroke();
+        }
+      }
+      // A silo beside every third barn.
+      if (i % 3 === 0) {
+        const sx = x - 78;
+        context.fillStyle = PALETTE.silo;
+        context.fillRect(sx, by - 150, 52, 150);
+        context.fillStyle = PALETTE.siloDark;
+        context.beginPath();
+        context.arc(sx + 26, by - 150, 26, Math.PI, 0);
+        context.fill();
+        context.fillStyle = 'rgba(0,0,0,0.15)';
+        context.fillRect(sx + 8, by - 150, 6, 150);
+        context.strokeStyle = 'rgba(0,0,0,0.2)';
+        context.lineWidth = 2;
+        for (let r = 1; r < 5; r += 1) {
+          context.beginPath();
+          context.moveTo(sx, by - 150 + r * 30);
+          context.lineTo(sx + 52, by - 150 + r * 30);
           context.stroke();
         }
       }
@@ -420,6 +617,15 @@ export function createRenderer(canvas) {
       const flick = Math.sin(state.elapsed * 11 + o.x) * 0.5 + 0.5;
       context.fillStyle = PALETTE.ovenBrick;
       context.fillRect(o.x, o.y, o.width, o.height);
+      // Stone base.
+      context.fillStyle = '#8a7a6a';
+      context.fillRect(o.x - 4, o.y + o.height - 12, o.width + 8, 12);
+      context.strokeStyle = 'rgba(0,0,0,0.3)';
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.moveTo(o.x + o.width / 2, o.y + o.height - 12);
+      context.lineTo(o.x + o.width / 2, o.y + o.height);
+      context.stroke();
       context.strokeStyle = 'rgba(0,0,0,0.35)';
       context.lineWidth = 2;
       for (let r = 0; r < 5; r += 1) {
@@ -509,6 +715,17 @@ export function createRenderer(canvas) {
     // Blink while invulnerable after a hit: hidden on every other tenth of a second.
     if (player.invulnerable > 0 && Math.floor(player.invulnerable * 10) % 2 === 0) return;
 
+    // Soft shadow on the ground: fades and shrinks as the turkey rises.
+    const heightAbove = Math.max(0, FIELD.groundY - feet);
+    const shadowAlpha = 0.28 * Math.max(0, 1 - heightAbove / 320);
+    if (shadowAlpha > 0.01) {
+      const shadowRx = 30 * Math.max(0.45, 1 - heightAbove / 600);
+      context.fillStyle = `rgba(20, 12, 6, ${shadowAlpha})`;
+      context.beginPath();
+      context.ellipse(cx, FIELD.groundY + 8, shadowRx, 6, 0, 0, Math.PI * 2);
+      context.fill();
+    }
+
     context.save();
     context.translate(cx, feet);
     context.scale(1 - squash * 0.55, 1 + squash);
@@ -572,6 +789,14 @@ export function createRenderer(canvas) {
     context.beginPath();
     context.ellipse(-4, bodyY + 6, bodyRx - 8, bodyRy - 8, 0, 0, Math.PI * 2);
     context.fill();
+    // Feather strokes on the back.
+    context.strokeStyle = 'rgba(107, 63, 36, 0.8)';
+    context.lineWidth = 2;
+    for (let f = 0; f < 3; f += 1) {
+      context.beginPath();
+      context.arc(-8 + f * 8, bodyY - 6, 9, Math.PI * 1.15, Math.PI * 1.85);
+      context.stroke();
+    }
 
     // Wing (flaps hard when airborne).
     const wingAngle = airborne ? -0.9 + Math.sin(state.elapsed * 22) * 0.5 : Math.sin(player.runPhase) * 0.12;
@@ -645,6 +870,14 @@ export function createRenderer(canvas) {
     context.fillRect(-16, -92, 32, 44);
     context.fillRect(-16, -96, 7, 12);
     context.fillRect(9, -96, 7, 12);
+    // Belt and pocket.
+    context.fillStyle = '#3a2415';
+    context.fillRect(-16, -58, 32, 6);
+    context.fillStyle = '#f2c94c';
+    context.fillRect(-2, -58, 6, 6);
+    context.strokeStyle = 'rgba(0,0,0,0.3)';
+    context.lineWidth = 1.5;
+    context.strokeRect(4, -88, 9, 10);
     // Shirt and arms.
     context.fillStyle = PALETTE.farmerShirt;
     context.fillRect(-17, -108, 34, 20);
@@ -694,6 +927,8 @@ export function createRenderer(canvas) {
     context.beginPath();
     context.arc(2, -136, 11, Math.PI, 0);
     context.fill();
+    context.fillStyle = '#8a6d2f';
+    context.fillRect(-9, -138, 22, 3);
     context.restore();
   }
 
@@ -729,11 +964,26 @@ export function createRenderer(canvas) {
     context.globalAlpha = 1;
   }
 
+  function drawLeaves(state) {
+    // A few autumn leaves drifting down through the air: scenery only, small and
+    // high up, never near the turkey's path.
+    for (let i = 0; i < 10; i += 1) {
+      const span = FIELD.width + 120;
+      const fall = (state.elapsed * 22 + i * 137) % 460;
+      const lx = ((i * 389 + 80 - state.distancePx * 0.25) % span + span) % span - 60
+        + Math.sin(state.elapsed * 1.4 + i * 2.2) * 18;
+      const ly = 90 + fall;
+      const angle = state.elapsed * 1.2 + i * 1.3;
+      drawLeaf(lx, ly, 5 + hash(i * 3) * 2.5, PALETTE.leaf[i % 3], angle);
+    }
+  }
+
   function drawField(state) {
     drawSky(state);
     drawHills(state);
     drawBarn(state);
     drawGround(state);
+    drawLeaves(state);
     for (let i = 0; i < state.corns.length; i += 1) {
       if (state.corns[i].active) drawCorn(state.corns[i]);
     }
@@ -787,55 +1037,129 @@ export function createRenderer(canvas) {
 
   function drawHud(state, muted) {
     const p = Math.min(1, state.distanceM / RUN.escapeM);
-    context.textBaseline = 'top';
-    text(scoreLabel(state.score), 24, 18, 30, PALETTE.text, 'left', true);
-    // Distance and the escape progress bar, centred.
+    context.textBaseline = 'alphabetic';
+
+    // Score pill, top left.
+    pill(16, 12, 216, 46, PALETTE.chip, PALETTE.chipBorder);
+    textOutlined(scoreLabel(state.score), 32, 44, 28, PALETTE.text, 'left', true);
+
+    // Distance pill, centred, with the escape progress bar under it.
     const barW = 300;
     const barX = FIELD.width / 2 - barW / 2;
-    text(`${state.distanceM} m`, FIELD.width / 2, 16, 30, PALETTE.text, 'center', true);
+    pill(barX - 10, 12, barW + 20, 46, PALETTE.chip, PALETTE.chipBorder);
+    textOutlined(`${state.distanceM} m`, FIELD.width / 2, 44, 28, PALETTE.text, 'center', true);
     context.fillStyle = 'rgba(24,28,40,0.6)';
-    roundRect(barX, 52, barW, 12, 6);
+    roundRect(barX, 66, barW, 14, 7);
     context.fill();
     context.fillStyle = PALETTE.gold;
-    roundRect(barX, 52, Math.max(12, barW * p), 12, 6);
+    roundRect(barX, 66, Math.max(14, barW * p), 14, 7);
     context.fill();
-    text(`ESCAPE AT ${RUN.escapeM} m`, FIELD.width / 2, 68, 14, PALETTE.muted, 'center');
-    // Lives: little turkey heads.
-    const firstLife = MUTE_RECT.x - 16 - LIVES * (LIFE_SIZE + 8) + 8;
+    // A little turkey head rides the tip of the progress fill.
+    const tipX = barX + Math.max(14, barW * p);
+    context.fillStyle = PALETTE.head;
+    context.beginPath();
+    context.arc(Math.min(tipX, barX + barW - 4), 73, 9, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = PALETTE.wattle;
+    context.beginPath();
+    context.arc(Math.min(tipX, barX + barW - 4) + 3, 79, 2.5, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#1c1c1c';
+    context.beginPath();
+    context.arc(Math.min(tipX, barX + barW - 4) + 2, 71, 1.6, 0, Math.PI * 2);
+    context.fill();
+    // Checkered finish flag at the bar's end.
+    const flagX = barX + barW + 6;
+    context.strokeStyle = '#f4f1e6';
+    context.lineWidth = 2.5;
+    context.beginPath();
+    context.moveTo(flagX, 58);
+    context.lineTo(flagX, 84);
+    context.stroke();
+    context.fillStyle = '#1c1c1c';
+    context.fillRect(flagX, 58, 14, 8);
+    context.fillStyle = '#f4f1e6';
+    context.fillRect(flagX + 7, 58, 7, 8);
+    context.fillStyle = '#f4f1e6';
+    context.fillRect(flagX, 66, 7, 8);
+    context.fillStyle = '#1c1c1c';
+    context.fillRect(flagX + 7, 66, 7, 8);
+    textOutlined(`ESCAPE AT ${RUN.escapeM} m`, FIELD.width / 2, 98, 13, PALETTE.muted, 'center', true);
+
+    // Lives pill, top right (before the mute button): little turkey heads.
+    const livesW = LIVES * (LIFE_SIZE + 8) + 20;
+    const livesX = MUTE_RECT.x - 16 - livesW;
+    pill(livesX, 12, livesW, 46, PALETTE.chip, PALETTE.chipBorder);
     for (let life = 0; life < LIVES; life += 1) {
-      const lx = firstLife + life * (LIFE_SIZE + 8);
+      const lx = livesX + 12 + life * (LIFE_SIZE + 8);
       context.fillStyle = life < state.lives ? PALETTE.head : 'rgba(255,255,255,0.25)';
       context.beginPath();
-      context.arc(lx + LIFE_SIZE / 2, 32, LIFE_SIZE / 2 - 2, 0, Math.PI * 2);
+      context.arc(lx + LIFE_SIZE / 2, 35, LIFE_SIZE / 2 - 2, 0, Math.PI * 2);
       context.fill();
       if (life < state.lives) {
         context.fillStyle = PALETTE.wattle;
         context.beginPath();
-        context.arc(lx + LIFE_SIZE / 2 + 3, 40, 3, 0, Math.PI * 2);
+        context.arc(lx + LIFE_SIZE / 2 + 3, 43, 3, 0, Math.PI * 2);
         context.fill();
         context.fillStyle = '#1c1c1c';
         context.beginPath();
-        context.arc(lx + LIFE_SIZE / 2 + 2, 30, 2, 0, Math.PI * 2);
+        context.arc(lx + LIFE_SIZE / 2 + 2, 33, 2, 0, Math.PI * 2);
         context.fill();
       }
     }
-    // Farmer closeness meter, under the score.
-    const fw = 190;
-    text('FARMER', 24, 56, 14, PALETTE.muted, 'left', true);
+
+    // Farmer closeness meter, in a pill under the score.
+    pill(16, 66, 220, 46, PALETTE.chip, PALETTE.chipBorder);
+    textOutlined('FARMER', 32, 84, 12, PALETTE.gold, 'left', true);
     context.fillStyle = 'rgba(24,28,40,0.6)';
-    roundRect(24, 76, fw, 10, 5);
+    roundRect(32, 92, 188, 10, 5);
     context.fill();
     const closeness = 1 - state.gap / 150;
     context.fillStyle = closeness > 0.66 ? PALETTE.danger : closeness > 0.33 ? '#ff9e2c' : '#7dc24a';
-    roundRect(24, 76, Math.max(10, fw * closeness), 10, 5);
+    roundRect(32, 92, Math.max(10, 188 * closeness), 10, 5);
     context.fill();
     drawMuteButton(muted);
   }
 
-  function drawPanel(title, lines, prompt) {
+  function drawPanel(title, lines, prompt, accent) {
     const width = 780;
     const lineH = 32;
     const height = 150 + lines.length * lineH + 64;
+    const x = (FIELD.width - width) / 2;
+    const y = (FIELD.height - height) / 2;
+    const border = accent || PALETTE.panelBorder;
+    context.fillStyle = PALETTE.panel;
+    roundRect(x, y, width, height, 18);
+    context.fill();
+    context.strokeStyle = border;
+    context.lineWidth = 3;
+    roundRect(x, y, width, height, 18);
+    context.stroke();
+    // Inner hairline for a framed look.
+    context.strokeStyle = PALETTE.panelInner;
+    context.lineWidth = 1;
+    roundRect(x + 7, y + 7, width - 14, height - 14, 13);
+    context.stroke();
+    context.textBaseline = 'alphabetic';
+    textOutlined(title, FIELD.width / 2, y + 78, 50, PALETTE.text, 'center', true);
+    for (let index = 0; index < lines.length; index += 1) {
+      text(lines[index], FIELD.width / 2, y + 142 + index * lineH, 20, PALETTE.muted, 'center');
+    }
+    // The prompt as a gold pill button.
+    const promptW = 430;
+    const promptX = FIELD.width / 2 - promptW / 2;
+    const promptY = y + height - 62;
+    context.fillStyle = PALETTE.gold;
+    roundRect(promptX, promptY, promptW, 48, 24);
+    context.fill();
+    text(prompt, FIELD.width / 2, promptY + 32, 22, '#241a08', 'center', true);
+  }
+
+  /** The title screen's own panel: a kicker, a big gradient title with corn on
+   *  either side, a divider, the how-to lines and a gold start button. */
+  function drawTitlePanel(best) {
+    const width = 780;
+    const height = 430;
     const x = (FIELD.width - width) / 2;
     const y = (FIELD.height - height) / 2;
     context.fillStyle = PALETTE.panel;
@@ -845,22 +1169,80 @@ export function createRenderer(canvas) {
     context.lineWidth = 3;
     roundRect(x, y, width, height, 18);
     context.stroke();
+    context.strokeStyle = PALETTE.panelInner;
+    context.lineWidth = 1;
+    roundRect(x + 7, y + 7, width - 14, height - 14, 13);
+    context.stroke();
+    // Autumn leaves in the top corners.
+    drawLeaf(x + 34, y + 30, 7, PALETTE.leaf[0], -0.5);
+    drawLeaf(x + 52, y + 22, 5, PALETTE.leaf[2], 0.6);
+    drawLeaf(x + width - 34, y + 30, 7, PALETTE.leaf[1], 0.5);
+    drawLeaf(x + width - 52, y + 22, 5, PALETTE.leaf[0], -0.6);
+
     context.textBaseline = 'alphabetic';
-    text(title, FIELD.width / 2, y + 78, 50, PALETTE.text, 'center', true);
-    for (let index = 0; index < lines.length; index += 1) {
-      text(lines[index], FIELD.width / 2, y + 142 + index * lineH, 20, PALETTE.muted, 'center');
+    // Kicker.
+    context.save();
+    try { context.letterSpacing = '6px'; } catch { /* older canvas: no spacing */ }
+    text('A THANKSGIVING ESCAPE', FIELD.width / 2, y + 52, 16, PALETTE.gold, 'center', true);
+    context.restore();
+    try { context.letterSpacing = '0px'; } catch { /* ignore */ }
+
+    // Big gradient title with a dark outline, corn on either side.
+    const titleY = y + 122;
+    const grad = context.createLinearGradient(0, titleY - 56, 0, titleY + 6);
+    grad.addColorStop(0, PALETTE.titleGold);
+    grad.addColorStop(1, PALETTE.titleOrange);
+    context.font = `900 64px ${FONT}`;
+    context.textAlign = 'center';
+    context.lineJoin = 'round';
+    context.lineWidth = 10;
+    context.strokeStyle = 'rgba(20, 16, 12, 0.9)';
+    context.strokeText('TURKEY RUN', FIELD.width / 2, titleY);
+    context.fillStyle = grad;
+    context.fillText('TURKEY RUN', FIELD.width / 2, titleY);
+    drawCornIcon(FIELD.width / 2 - 268, titleY - 22, 1.15, -0.35);
+    drawCornIcon(FIELD.width / 2 + 268, titleY - 22, 1.15, 0.35);
+
+    // Divider with a small leaf in the middle.
+    context.strokeStyle = PALETTE.panelBorder;
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(x + 90, y + 152);
+    context.lineTo(FIELD.width / 2 - 24, y + 152);
+    context.moveTo(FIELD.width / 2 + 24, y + 152);
+    context.lineTo(x + width - 90, y + 152);
+    context.stroke();
+    drawLeaf(FIELD.width / 2, y + 152, 6, PALETTE.leaf[1], 0.4);
+
+    // The how-to lines.
+    const lines = [
+      'Thanksgiving is coming. The farmer is coming faster.',
+      'Jump fences, hay bales and the oven — flap again mid-air.',
+      'Duck under the low branches. Dodge the falling carving knives.',
+      'Grab corn for points. Reach 1200 m and you are free.',
+      'Space / ↑ / click: jump (twice to flap) · ↓: duck · P: pause · M: mute',
+    ];
+    for (let i = 0; i < lines.length; i += 1) {
+      text(lines[i], FIELD.width / 2, y + 190 + i * 30, 19, i === 4 ? PALETTE.cream : PALETTE.muted, 'center');
     }
-    text(prompt, FIELD.width / 2, y + height - 34, 24, PALETTE.gold, 'center', true);
+    if (best.distanceM > 0) {
+      text(`Best escape: ${best.distanceM} m · Best score: ${best.score}`, FIELD.width / 2, y + 190 + 5 * 30, 18, PALETTE.gold, 'center', true);
+    }
+
+    // Start button pill.
+    const btnW = 400;
+    const btnX = FIELD.width / 2 - btnW / 2;
+    const btnY = y + height - 66;
+    context.fillStyle = PALETTE.gold;
+    roundRect(btnX, btnY, btnW, 50, 25);
+    context.fill();
+    context.strokeStyle = 'rgba(255,255,255,0.65)';
+    context.lineWidth = 2;
+    roundRect(btnX + 4, btnY + 4, btnW - 8, 42, 21);
+    context.stroke();
+    text('▶  Press Space or click to start', FIELD.width / 2, btnY + 33, 21, '#241a08', 'center', true);
   }
 
-  const TITLE_LINES = [
-    'Thanksgiving is coming. The farmer is coming faster.',
-    'Jump fences, hay bales and the oven — flap again mid-air.',
-    'Duck under the low branches. Dodge the falling carving knives.',
-    'Grab corn for points. Reach 1200 m and you are free.',
-    'Space / ↑ / click: jump (twice to flap) · ↓: duck · P: pause · M: mute',
-    '',
-  ];
   const PAUSED_LINES = ['The farmer is catching his breath too.'];
   const OVER_LINES = ['', '', ''];
   const ESCAPED_LINES = ['', '', ''];
@@ -875,10 +1257,7 @@ export function createRenderer(canvas) {
     context.setTransform(view.scale, 0, 0, view.scale, view.x + shakeX * view.scale, view.y + shakeY * view.scale);
     drawField(state);
     if (screen === SCREEN_TITLE) {
-      TITLE_LINES[5] = best.distanceM > 0
-        ? `Best escape: ${best.distanceM} m · Best score: ${best.score}`
-        : '';
-      drawPanel('TURKEY RUN', TITLE_LINES, 'Press Space or click to start');
+      drawTitlePanel(best);
       return;
     }
     drawHud(state, muted);
@@ -888,12 +1267,12 @@ export function createRenderer(canvas) {
       OVER_LINES[0] = finalLabel(state.score);
       OVER_LINES[1] = `Distance ${state.distanceM} m · Corn ${state.corn}`;
       OVER_LINES[2] = bestLabel(best.score);
-      drawPanel('CAUGHT FOR DINNER!', OVER_LINES, 'Press Space or click to run again');
+      drawPanel('CAUGHT FOR DINNER!', OVER_LINES, 'Press Space or click to run again', PALETTE.danger);
     } else if (screen === SCREEN_ESCAPED) {
       ESCAPED_LINES[0] = finalLabel(state.score);
       ESCAPED_LINES[1] = `You outran the farmer for ${RUN.escapeM} m!`;
       ESCAPED_LINES[2] = bestLabel(best.score);
-      drawPanel('YOU ESCAPED!', ESCAPED_LINES, 'Press Space or click to run again');
+      drawPanel('YOU ESCAPED!', ESCAPED_LINES, 'Press Space or click to run again', PALETTE.escapeGreen);
     }
   }
 
