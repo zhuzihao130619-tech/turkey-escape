@@ -4,7 +4,7 @@
 // shifts from morning to dusk as the run goes on; a squash-and-stretch turkey, a farmer
 // chasing from the left, the oven, knives and corn; particles, screen shake, HUD and panels.
 // Text that holds a number is rebuilt only when the number changes.
-import { FIELD, FONT, LIVES, OBSTACLE, PALETTE, PLAYER, RUN } from './config.js';
+import { FIELD, FONT, LIVES, OBSTACLE, PALETTE, PLAYER, RUN, STAGES } from './config.js';
 import { KIND_FENCE, KIND_HAY, KIND_KNIFE, KIND_LINE, KIND_OVEN } from './world.js';
 
 export const SCREEN_TITLE = 'title';
@@ -74,9 +74,6 @@ export function createRenderer(canvas) {
   const context = canvas.getContext('2d');
   const view = { scale: 1, x: 0, y: 0 };
   const scoreLabel = cachedLabel('SCORE ');
-  const distLabel = cachedLabel('');
-  const finalLabel = cachedLabel('Score ');
-  const bestLabel = cachedLabel('Best ');
   const fonts = new Map();
 
   function resize() {
@@ -173,6 +170,138 @@ export function createRenderer(canvas) {
     context.beginPath();
     context.moveTo(-size, 0);
     context.lineTo(size, 0);
+    context.stroke();
+    context.restore();
+  }
+
+  /** A four-point gold sparkle (confetti around the trophy). */
+  function drawSparkle(x, y, s, color) {
+    context.save();
+    context.translate(x, y);
+    context.fillStyle = color;
+    context.beginPath();
+    context.moveTo(0, -s);
+    context.quadraticCurveTo(s * 0.22, -s * 0.22, s, 0);
+    context.quadraticCurveTo(s * 0.22, s * 0.22, 0, s);
+    context.quadraticCurveTo(-s * 0.22, s * 0.22, -s, 0);
+    context.quadraticCurveTo(-s * 0.22, -s * 0.22, 0, -s);
+    context.fill();
+    context.restore();
+  }
+
+  /** A gold trophy: cup with handles, stem and base, drawn from primitives. */
+  function drawTrophy(cx, cy, s) {
+    context.save();
+    context.translate(cx, cy);
+    // Cup.
+    context.fillStyle = PALETTE.gold;
+    context.beginPath();
+    context.moveTo(-22 * s, -26 * s);
+    context.lineTo(22 * s, -26 * s);
+    context.quadraticCurveTo(20 * s, 2 * s, 0, 6 * s);
+    context.quadraticCurveTo(-20 * s, 2 * s, -22 * s, -26 * s);
+    context.fill();
+    // Shine on the cup.
+    context.fillStyle = 'rgba(255,255,255,0.55)';
+    context.beginPath();
+    context.ellipse(-9 * s, -14 * s, 4 * s, 8 * s, 0.25, 0, Math.PI * 2);
+    context.fill();
+    // Handles.
+    context.strokeStyle = PALETTE.gold;
+    context.lineWidth = 5 * s;
+    context.beginPath();
+    context.arc(-24 * s, -14 * s, 9 * s, Math.PI * 0.6, Math.PI * 1.5);
+    context.stroke();
+    context.beginPath();
+    context.arc(24 * s, -14 * s, 9 * s, -Math.PI * 0.5, Math.PI * 0.4);
+    context.stroke();
+    // Stem and base.
+    context.fillStyle = '#d9a92c';
+    context.fillRect(-4 * s, 6 * s, 8 * s, 12 * s);
+    context.fillStyle = PALETTE.gold;
+    context.fillRect(-16 * s, 18 * s, 32 * s, 6 * s);
+    context.fillStyle = '#d9a92c';
+    context.fillRect(-20 * s, 24 * s, 40 * s, 5 * s);
+    context.restore();
+  }
+
+  /** A red "caught" emblem: a cracked egg with the farmer's knife. */
+  function drawCaughtEmblem(cx, cy, s) {
+    context.save();
+    context.translate(cx, cy);
+    // Cracked eggshell halves.
+    context.fillStyle = '#f4f1e6';
+    context.beginPath();
+    context.moveTo(-22 * s, 0);
+    context.lineTo(-16 * s, -12 * s);
+    context.lineTo(-8 * s, -2 * s);
+    context.lineTo(0, -12 * s);
+    context.lineTo(8 * s, -2 * s);
+    context.lineTo(16 * s, -12 * s);
+    context.lineTo(22 * s, 0);
+    context.lineTo(22 * s, 12 * s);
+    context.arc(0, 12 * s, 22 * s, 0, Math.PI);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = '#c9b18a';
+    context.lineWidth = 2 * s;
+    context.stroke();
+    // Yolk.
+    context.fillStyle = '#f2c94c';
+    context.beginPath();
+    context.arc(0, 2 * s, 8 * s, 0, Math.PI * 2);
+    context.fill();
+    // A small knife stuck in the shell.
+    context.save();
+    context.translate(14 * s, -18 * s);
+    context.rotate(0.5);
+    context.fillStyle = PALETTE.knife;
+    context.beginPath();
+    context.moveTo(-3 * s, -12 * s);
+    context.lineTo(3 * s, -12 * s);
+    context.lineTo(0, 8 * s);
+    context.closePath();
+    context.fill();
+    context.fillStyle = PALETTE.handle;
+    context.fillRect(-3 * s, -18 * s, 6 * s, 8 * s);
+    context.restore();
+    context.restore();
+  }
+
+  /** A golden feather pickup: a curved quill with barbs, glowing gold. */
+  function drawGoldenFeather(c) {
+    const bob = Math.sin(c.phase) * 3;
+    const cx = c.x + 13;
+    const cy = c.y + 13 + bob;
+    context.save();
+    context.translate(cx, cy);
+    context.rotate(-0.5 + Math.sin(c.phase * 0.7) * 0.15);
+    // Glow.
+    context.fillStyle = 'rgba(242, 201, 76, 0.25)';
+    context.beginPath();
+    context.arc(0, 0, 22, 0, Math.PI * 2);
+    context.fill();
+    // Quill.
+    context.strokeStyle = '#d9a92c';
+    context.lineWidth = 2.5;
+    context.beginPath();
+    context.moveTo(0, 16);
+    context.quadraticCurveTo(2, 0, -2, -16);
+    context.stroke();
+    // Barbs.
+    context.fillStyle = PALETTE.gold;
+    context.beginPath();
+    context.moveTo(0, -18);
+    context.quadraticCurveTo(12, -8, 8, 6);
+    context.quadraticCurveTo(4, 12, 0, 14);
+    context.quadraticCurveTo(-8, 8, -10, -6);
+    context.quadraticCurveTo(-8, -14, 0, -18);
+    context.fill();
+    context.strokeStyle = '#d9a92c';
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(0, -14);
+    context.lineTo(0, 10);
     context.stroke();
     context.restore();
   }
@@ -726,6 +855,18 @@ export function createRenderer(canvas) {
       context.fill();
     }
 
+    // Golden-feather invincibility: a pulsing gold aura around the turkey.
+    if (player.feather > 0) {
+      const pulse = 0.22 + Math.sin(state.elapsed * 10) * 0.08;
+      const glow = context.createRadialGradient(cx, feet - 30, 8, cx, feet - 30, 64);
+      glow.addColorStop(0, `rgba(242, 201, 76, ${pulse + 0.25})`);
+      glow.addColorStop(1, 'rgba(242, 201, 76, 0)');
+      context.fillStyle = glow;
+      context.beginPath();
+      context.arc(cx, feet - 30, 64, 0, Math.PI * 2);
+      context.fill();
+    }
+
     context.save();
     context.translate(cx, feet);
     context.scale(1 - squash * 0.55, 1 + squash);
@@ -978,6 +1119,18 @@ export function createRenderer(canvas) {
     }
   }
 
+  /** Floating popup texts ("+50 CLOSE CALL!", "GOLDEN FEATHER!"): rise and fade. */
+  function drawPopups(state) {
+    context.textBaseline = 'alphabetic';
+    for (let i = 0; i < state.popups.length; i += 1) {
+      const pop = state.popups[i];
+      const alpha = Math.max(0, Math.min(1, pop.life / pop.maxLife));
+      context.globalAlpha = alpha;
+      textOutlined(pop.text, pop.x, pop.y, 24, PALETTE.gold, 'center', true);
+      context.globalAlpha = 1;
+    }
+  }
+
   function drawField(state) {
     drawSky(state);
     drawHills(state);
@@ -985,7 +1138,10 @@ export function createRenderer(canvas) {
     drawGround(state);
     drawLeaves(state);
     for (let i = 0; i < state.corns.length; i += 1) {
-      if (state.corns[i].active) drawCorn(state.corns[i]);
+      const c = state.corns[i];
+      if (!c.active) continue;
+      if (c.golden) drawGoldenFeather(c);
+      else drawCorn(c);
     }
     for (let i = 0; i < state.obstacles.length; i += 1) {
       if (state.obstacles[i].active) drawObstacle(state.obstacles[i], state);
@@ -996,6 +1152,7 @@ export function createRenderer(canvas) {
     drawFarmer(state);
     drawTurkey(state.player, state);
     drawParticles(state);
+    drawPopups(state);
   }
 
   function drawMuteButton(muted) {
@@ -1033,6 +1190,26 @@ export function createRenderer(canvas) {
       context.arc(MUTE_RECT.x + 21, MUTE_RECT.y + 18, 9, -0.9, 0.9);
       context.stroke();
     }
+  }
+
+  /** The farmer's state from the gap (px) between him and the turkey. */
+  function farmerStatus(gap) {
+    if (gap < 50) return { label: 'CLOSING IN!', color: PALETTE.danger };
+    if (gap < 90) return { label: 'ON YOUR TAIL', color: '#ff9e2c' };
+    if (gap > 120) return { label: 'FALLING BEHIND', color: '#7dc24a' };
+    return { label: 'CHASING', color: PALETTE.gold };
+  }
+
+  /** The stage banner: a big named-stage announcement when the turkey enters
+   *  a new stage, fading out over its remaining time. */
+  function drawStageBanner(state) {
+    if (state.stageBanner <= 0) return;
+    const alpha = Math.min(1, state.stageBanner / 0.5);
+    context.save();
+    context.globalAlpha = alpha;
+    textOutlined(STAGES[state.stage].name, FIELD.width / 2, 250, 64, PALETTE.gold, 'center', true);
+    textOutlined(`${STAGES[state.stage].at} m`, FIELD.width / 2, 292, 22, PALETTE.text, 'center', true);
+    context.restore();
   }
 
   function drawHud(state, muted) {
@@ -1084,7 +1261,7 @@ export function createRenderer(canvas) {
     context.fillRect(flagX, 66, 7, 8);
     context.fillStyle = '#1c1c1c';
     context.fillRect(flagX + 7, 66, 7, 8);
-    textOutlined(`ESCAPE AT ${RUN.escapeM} m`, FIELD.width / 2, 98, 13, PALETTE.muted, 'center', true);
+    textOutlined(`${STAGES[state.stage].name} · ESCAPE AT ${RUN.escapeM} m`, FIELD.width / 2, 98, 13, PALETTE.gold, 'center', true);
 
     // Lives pill, top right (before the mute button): little turkey heads.
     const livesW = LIVES * (LIFE_SIZE + 8) + 20;
@@ -1111,6 +1288,8 @@ export function createRenderer(canvas) {
     // Farmer closeness meter, in a pill under the score.
     pill(16, 66, 220, 46, PALETTE.chip, PALETTE.chipBorder);
     textOutlined('FARMER', 32, 84, 12, PALETTE.gold, 'left', true);
+    const farmer = farmerStatus(state.gap);
+    textOutlined(farmer.label, 224, 84, 12, farmer.color, 'right', true);
     context.fillStyle = 'rgba(24,28,40,0.6)';
     roundRect(32, 92, 188, 10, 5);
     context.fill();
@@ -1118,6 +1297,14 @@ export function createRenderer(canvas) {
     context.fillStyle = closeness > 0.66 ? PALETTE.danger : closeness > 0.33 ? '#ff9e2c' : '#7dc24a';
     roundRect(32, 92, Math.max(10, 188 * closeness), 10, 5);
     context.fill();
+
+    // Corn count and combo chip, in a pill under the farmer meter.
+    pill(16, 120, 200, 40, PALETTE.chip, PALETTE.chipBorder);
+    drawCornIcon(38, 140, 0.75, 0);
+    textOutlined(`${state.corn}`, 58, 146, 20, PALETTE.text, 'left', true);
+    if (state.combo >= 2) {
+      textOutlined(`x${state.combo} COMBO`, 204, 146, 18, PALETTE.gold, 'right', true);
+    }
     drawMuteButton(muted);
   }
 
@@ -1244,8 +1431,112 @@ export function createRenderer(canvas) {
   }
 
   const PAUSED_LINES = ['The farmer is catching his breath too.'];
-  const OVER_LINES = ['', '', ''];
-  const ESCAPED_LINES = ['', '', ''];
+
+  /**
+   * The run's rank. S/A/B are escapes by lives left; C is a caught run that
+   * still got far (900 m or more); D is anything shorter.
+   */
+  function rankFor(state, escaped) {
+    if (escaped) {
+      if (state.lives >= 3) return { letter: 'S', color: PALETTE.gold };
+      if (state.lives === 2) return { letter: 'A', color: '#7dc24a' };
+      return { letter: 'B', color: '#79c6f2' };
+    }
+    if (state.distanceM >= 900) return { letter: 'C', color: '#ff9e2c' };
+    return { letter: 'D', color: PALETTE.muted };
+  }
+
+  function formatTime(seconds) {
+    const total = Math.floor(seconds);
+    if (total < 60) return `${total}s`;
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+  }
+
+  /** The end screen: an icon (trophy or cracked egg), the title, a big rank
+   *  badge, a stats grid and the restart prompt. */
+  function drawEndPanel(state, best, escaped) {
+    const width = 780;
+    const height = 500;
+    const x = (FIELD.width - width) / 2;
+    const y = (FIELD.height - height) / 2;
+    const accent = escaped ? PALETTE.escapeGreen : PALETTE.danger;
+    context.fillStyle = PALETTE.panel;
+    roundRect(x, y, width, height, 18);
+    context.fill();
+    context.strokeStyle = accent;
+    context.lineWidth = 3;
+    roundRect(x, y, width, height, 18);
+    context.stroke();
+    context.strokeStyle = PALETTE.panelInner;
+    context.lineWidth = 1;
+    roundRect(x + 7, y + 7, width - 14, height - 14, 13);
+    context.stroke();
+    context.textBaseline = 'alphabetic';
+
+    // The icon, with gold sparkles around the trophy.
+    const iconY = y + 62;
+    if (escaped) {
+      drawSparkle(FIELD.width / 2 - 78, iconY - 30, 9, PALETTE.gold);
+      drawSparkle(FIELD.width / 2 + 82, iconY - 34, 7, '#fff3d6');
+      drawSparkle(FIELD.width / 2 - 96, iconY + 8, 6, '#fff3d6');
+      drawSparkle(FIELD.width / 2 + 96, iconY + 4, 8, PALETTE.gold);
+      drawSparkle(FIELD.width / 2 - 58, iconY + 26, 5, PALETTE.gold);
+      drawSparkle(FIELD.width / 2 + 60, iconY + 28, 6, '#fff3d6');
+      drawTrophy(FIELD.width / 2, iconY, 1.05);
+    } else {
+      drawCaughtEmblem(FIELD.width / 2, iconY, 1.05);
+    }
+
+    // Title and subtitle.
+    textOutlined(escaped ? 'YOU ESCAPED!' : 'CAUGHT FOR DINNER!', FIELD.width / 2, y + 150, 46, PALETTE.text, 'center', true);
+    text(
+      escaped ? `You outran the farmer for ${RUN.escapeM} m!` : 'The farmer got his Thanksgiving dinner.',
+      FIELD.width / 2, y + 182, 19, PALETTE.muted, 'center',
+    );
+
+    // The rank badge: a circled letter.
+    const rank = rankFor(state, escaped);
+    context.save();
+    try { context.letterSpacing = '4px'; } catch { /* older canvas */ }
+    text('RANK', FIELD.width / 2, y + 212, 13, PALETTE.gold, 'center', true);
+    context.restore();
+    try { context.letterSpacing = '0px'; } catch { /* ignore */ }
+    const badgeY = y + 252;
+    context.fillStyle = 'rgba(24,28,40,0.85)';
+    context.beginPath();
+    context.arc(FIELD.width / 2, badgeY, 36, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = rank.color;
+    context.lineWidth = 3;
+    context.beginPath();
+    context.arc(FIELD.width / 2, badgeY, 36, 0, Math.PI * 2);
+    context.stroke();
+    textOutlined(rank.letter, FIELD.width / 2, badgeY + 20, 56, rank.color, 'center', true);
+
+    // Stats grid: two columns, three rows.
+    const rows = [
+      [{ label: 'SCORE', value: `${state.score}` }, { label: 'CLOSE CALLS', value: `${state.closeCalls}` }],
+      [{ label: 'TIME', value: formatTime(state.elapsed) }, { label: 'MAX COMBO', value: `x${state.maxCombo}` }],
+      [{ label: 'CORN', value: `${state.corn}` }, { label: 'BEST SCORE', value: `${best.score}` }],
+    ];
+    for (let r = 0; r < rows.length; r += 1) {
+      const rowY = y + 330 + r * 36;
+      text(rows[r][0].label, 310, rowY, 16, PALETTE.muted, 'left', true);
+      text(rows[r][0].value, 600, rowY, 20, PALETTE.text, 'right', true);
+      text(rows[r][1].label, 670, rowY, 16, PALETTE.muted, 'left', true);
+      text(rows[r][1].value, 970, rowY, 20, PALETTE.text, 'right', true);
+    }
+
+    // The restart prompt as a gold pill button.
+    const prompt = 'Press Space or click to run again';
+    const promptW = 430;
+    const promptX = FIELD.width / 2 - promptW / 2;
+    const promptY = y + height - 62;
+    context.fillStyle = PALETTE.gold;
+    roundRect(promptX, promptY, promptW, 48, 24);
+    context.fill();
+    text(prompt, FIELD.width / 2, promptY + 32, 22, '#241a08', 'center', true);
+  }
 
   /** Paint one frame: the field, then the HUD or a panel for the screen the game is on. */
   function draw(state, screen, best, muted) {
@@ -1261,18 +1552,14 @@ export function createRenderer(canvas) {
       return;
     }
     drawHud(state, muted);
-    if (screen === SCREEN_PAUSED) {
+    if (screen === SCREEN_PLAY) {
+      drawStageBanner(state);
+    } else if (screen === SCREEN_PAUSED) {
       drawPanel('Paused', PAUSED_LINES, 'Press P to resume');
     } else if (screen === SCREEN_OVER) {
-      OVER_LINES[0] = finalLabel(state.score);
-      OVER_LINES[1] = `Distance ${state.distanceM} m · Corn ${state.corn}`;
-      OVER_LINES[2] = bestLabel(best.score);
-      drawPanel('CAUGHT FOR DINNER!', OVER_LINES, 'Press Space or click to run again', PALETTE.danger);
+      drawEndPanel(state, best, false);
     } else if (screen === SCREEN_ESCAPED) {
-      ESCAPED_LINES[0] = finalLabel(state.score);
-      ESCAPED_LINES[1] = `You outran the farmer for ${RUN.escapeM} m!`;
-      ESCAPED_LINES[2] = bestLabel(best.score);
-      drawPanel('YOU ESCAPED!', ESCAPED_LINES, 'Press Space or click to run again', PALETTE.escapeGreen);
+      drawEndPanel(state, best, true);
     }
   }
 

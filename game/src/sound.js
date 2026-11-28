@@ -89,6 +89,8 @@ export function createSound() {
     jump() { tone(280, 620, 0.14, 'sine', 0.5); },
     flap() { tone(500, 760, 0.09, 'triangle', 0.35); noise(0.06, 0.12, 1800); },
     corn() { tone(880, 880, 0.07, 'sine', 0.4); setTimeout(() => tone(1318, 1318, 0.1, 'sine', 0.35), 60); },
+    closeCall() { tone(1046, 1568, 0.12, 'triangle', 0.35); setTimeout(() => tone(1568, 1568, 0.09, 'triangle', 0.3), 80); },
+    feather() { [784, 1046, 1318, 1568].forEach((f, i) => setTimeout(() => tone(f, f, 0.12, 'sine', 0.35), i * 70)); },
     hit() { noise(0.22, 0.6, 700); tone(160, 60, 0.25, 'sawtooth', 0.4); },
     clear() { tone(660, 660, 0.06, 'triangle', 0.2); },
     caught() { tone(392, 392, 0.16, 'triangle', 0.4); setTimeout(() => tone(311, 311, 0.16, 'triangle', 0.4), 150); setTimeout(() => tone(233, 180, 0.3, 'triangle', 0.4), 300); },

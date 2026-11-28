@@ -6,7 +6,7 @@
 // instead of running the loop, paints it twice and sets window.__shotReady for a screenshot.
 import { BEST_KEY, STEP } from './config.js';
 import { createRandom } from './random.js';
-import { createWorld, EVENT_CORN, EVENT_ESCAPED, EVENT_HIT, EVENT_OVER } from './world.js';
+import { createWorld, EVENT_CLOSECALL, EVENT_CORN, EVENT_ESCAPED, EVENT_FEATHER, EVENT_HIT, EVENT_OVER } from './world.js';
 import { ACTION_CONFIRM, ACTION_JUMP, ACTION_MUTE, ACTION_PAUSE, createInput } from './input.js';
 import { createSound } from './sound.js';
 import { createRenderer, SCREEN_ESCAPED, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
@@ -62,6 +62,10 @@ function runGame() {
   let best = readBest();
   let accumulator = 0;
   let last = performance.now();
+  // A jump pressed on a frame where no physics step runs (common on 120 Hz
+  // displays, where a step runs only every other frame) must not be lost:
+  // keep it until a step consumes it.
+  let pendingJump = false;
 
   // A read-only hook for automated smoke tests (and curious players): the current
   // screen and the world's live state. It changes nothing about the game.
@@ -139,24 +143,28 @@ function runGame() {
       sound.hit();
       announce(world.state.lives === 1 ? 'Hit. 1 life left.' : `Hit. ${world.state.lives} lives left.`);
     } else if (events & EVENT_CORN) sound.corn();
+    if (events & EVENT_CLOSECALL) sound.closeCall();
+    if (events & EVENT_FEATHER) sound.feather();
   }
 
   function frame(now) {
     requestAnimationFrame(frame);
     accumulator += Math.min((now - last) / 1000, MAX_FRAME);
     last = now;
-    // Actions are read exactly once per frame: the jump edge is spent on the first
-    // sub-step only, never twice, never lost.
+    // Actions are read exactly once per frame. The jump edge is spent on the first
+    // sub-step only, never twice, never lost: if no sub-step runs this frame, the
+    // pending jump carries over to the next frame's first sub-step.
     const actions = input.takeActions();
-    let jump = handleActions(actions);
+    pendingJump = handleActions(actions) || pendingJump;
     if (screen === SCREEN_TITLE || screen === SCREEN_PLAY) {
       while (accumulator >= STEP && (screen === SCREEN_TITLE || screen === SCREEN_PLAY)) {
-        step(jump);
-        jump = false;
+        step(pendingJump);
+        pendingJump = false;
         accumulator -= STEP;
       }
     } else {
       accumulator = 0;
+      pendingJump = false;
     }
     renderer.draw(world.state, screen, best, sound.isMuted());
   }

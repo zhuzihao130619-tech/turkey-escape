@@ -16,14 +16,14 @@ export const PLAYER = {
   gravity: 2100,
   jumpV: 920,
   flapV: 620,
-  invulnerable: 1.5,
+  invulnerable: 2.0,
 };
 
 /** Scroll speed, the escape goal and the farmer's leash. */
 export const RUN = {
   baseSpeed: 280,
-  maxSpeed: 560,
-  rampPerSec: 4.5,
+  maxSpeed: 500,
+  rampPerSec: 3.0,
   escapeM: 1200,
   pxPerM: 12,
 };
@@ -31,11 +31,11 @@ export const RUN = {
 export const LIVES = 3;
 
 export const FARMER = {
-  startGap: 120,
-  maxGap: 150,
-  recoverPerSec: 6,
-  obstacleGain: 45,
-  knifeGain: 50,
+  startGap: 140,
+  maxGap: 170,
+  recoverPerSec: 8,
+  obstacleGain: 30,
+  knifeGain: 35,
   cornGain: -2,
 };
 
@@ -53,9 +53,9 @@ export const OBSTACLE = {
 
 export const KNIFE_FALL = {
   speed: 950,
-  interval: 2.6,
-  intervalJitter: 1.3,
-  targetChance: 0.2,
+  interval: 3.4,
+  intervalJitter: 1.5,
+  targetChance: 0.15,
   stuckSeconds: 1.6,
 };
 
@@ -68,8 +68,30 @@ export const CORN = {
 
 export const CLEAR_POINTS = 5;
 
+/** Named stages of the 1200 m run: shown on the HUD progress bar and announced
+ *  with a banner when the turkey enters a new one. Presentation only — the farm
+ *  scenery does not change per stage. */
+export const STAGES = [
+  { at: 0, name: 'FARMYARD' },
+  { at: 400, name: 'BARN' },
+  { at: 800, name: 'KITCHEN' },
+];
+
+/** Close-call bonus: dodging a ground obstacle by a whisker (vertical clearance
+ *  at its closest pass at most this many pixels) is worth these points, once. */
+export const CLOSE_CALL_POINTS = 50;
+export const CLOSE_CALL_GAP = 60;
+
+/** Corn combo: consecutive corn pickups without taking a hit raise the multiplier
+ *  (each corn is worth 10 x combo); a hit resets it to x1. */
+export const COMBO_MAX = 5;
+
+/** The golden feather: a rare pickup that grants this many seconds of
+ *  invincibility. At most one spawns per run (a small chance per corn arc). */
+export const FEATHER = { chance: 0.12, seconds: 3 };
+
 /** How far apart, in pixels, one ground obstacle is from the next. */
-export const SPAWN = { minGap: 400, gapJitter: 320 };
+export const SPAWN = { minGap: 520, gapJitter: 360 };
 
 /** How many things can exist at once; the pools are allocated once, at boot. */
 export const POOL = { obstacles: 24, corns: 40, falls: 8, particles: 120 };
